@@ -2,8 +2,8 @@ apiVersion: v2
 name: logtide
 description: A Helm chart for LogTide - Open-source log management and SIEM platform
 type: application
-version: 2.1.33
-appVersion: "1.8.2"
+version: 2.1.34
+appVersion: "1.9.0"
 
 home: https://logtide.dev
 icon: https://raw.githubusercontent.com/logtide-dev/logtide-helm-chart/main/charts/logtide/icon.png
