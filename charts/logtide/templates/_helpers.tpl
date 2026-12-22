@@ -149,6 +149,18 @@ Worker image (uses backend image)
 {{- end }}
 
 {{/*
+TRUST_PROXY value. Unset follows the chart's ingress: one proxy, or none.
+*/}}
+{{- define "logtide.trustProxy" -}}
+{{- $value := .Values.config.trustProxy -}}
+{{- if or (kindIs "invalid" $value) (eq (toString $value) "") -}}
+{{- ternary "1" "false" .Values.ingress.enabled -}}
+{{- else -}}
+{{- toString $value -}}
+{{- end -}}
+{{- end }}
+
+{{/*
 Database host
 */}}
 {{- define "logtide.database.host" -}}

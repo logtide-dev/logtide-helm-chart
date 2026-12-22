@@ -12,7 +12,7 @@ data:
   STORAGE_ENGINE: {{ .Values.config.storageEngine | quote }}
 
   # Proxy & URLs
-  TRUST_PROXY: {{ .Values.config.trustProxy | quote }}
+  TRUST_PROXY: {{ include "logtide.trustProxy" . | quote }}
   {{- if .Values.config.frontendUrl }}
   FRONTEND_URL: {{ .Values.config.frontendUrl | quote }}
   {{- else if .Values.ingress.enabled }}

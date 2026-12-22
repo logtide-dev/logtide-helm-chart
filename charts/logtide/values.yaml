@@ -333,9 +333,17 @@ config:
   # - mongodb: uses external MongoDB (configure mongodb section)
   storageEngine: timescale
 
-  # Trust reverse proxy headers (X-Forwarded-For, X-Forwarded-Proto)
-  # Set to true when running behind nginx/traefik ingress
-  trustProxy: true
+  # Number of proxies in front of the backend that add to X-Forwarded-For.
+  # The client address drives the per-address rate limits (sign-in included)
+  # and the audit log.
+  #   ""     automatic: 1 when ingress.enabled is true, otherwise false
+  #   1      only the ingress controller (or one reverse proxy)
+  #   2      a CDN or external load balancer (Cloudflare, ...) in front of it
+  #   false  no proxy: the address of the connection is used
+  # A list of proxy IPs/CIDRs ("10.0.0.0/8") works too. true trusts every hop,
+  # so a client can declare any address and escape the limits: do not use it.
+  # Too low a number makes all users share one address and one limit.
+  trustProxy: ""
 
   # Frontend URL for OIDC redirects
   # Defaults to https://{ingress-host} when ingress is enabled
