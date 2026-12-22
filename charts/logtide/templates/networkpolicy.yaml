@@ -21,6 +21,10 @@ spec:
       ports:
         - protocol: TCP
           port: 3000
+        {{- if and (.Values.ingress.otlpGrpc).enabled (include "logtide.otlpGrpc.enabled" .) }}
+        - protocol: TCP
+          port: {{ include "logtide.otlpGrpc.port" . }}
+        {{- end }}
     # Allow traffic within the namespace
     - from:
         - podSelector: {}

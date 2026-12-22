@@ -52,7 +52,17 @@ spec:
                 name: {{ include "logtide.configMapName" . }}
             - secretRef:
                 name: {{ include "logtide.secretsName" . }}
+            {{- with .Values.extraEnvFrom }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
           env:
+            {{- if .Values.config.encryptionKeyExistingSecret }}
+            - name: LOGTIDE_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.config.encryptionKeyExistingSecret }}
+                  key: {{ .Values.config.encryptionKeyExistingSecretKey | default "LOGTIDE_ENCRYPTION_KEY" }}
+            {{- end }}
             - name: DATABASE_HOST
               value: {{ include "logtide.database.host" . | quote }}
             - name: DATABASE_PORT
@@ -106,8 +116,19 @@ spec:
                   key: {{ .Values.mongodb.existingSecretPasswordKey }}
             {{- end }}
             {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.extraVolumeMounts }}
+          volumeMounts:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           resources:
             {{- toYaml .Values.worker.resources | nindent 12 }}
+      {{- with .Values.extraVolumes }}
+      volumes:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- with .Values.worker.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

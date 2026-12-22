@@ -33,6 +33,23 @@ Then open http://localhost:3000 in your browser.
 
 {{- end }}
 
+{{- if not (or .Values.config.encryptionKey .Values.config.encryptionKeyExistingSecret) }}
+
+WARNING: no encryption key (config.encryptionKey). New channel secrets are not
+encrypted, issue trackers and private rule repositories cannot be connected.
+Generate one with: openssl rand -base64 32 (and keep a copy).
+{{- end }}
+{{- if eq (include "logtide.trustProxy" .) "true" }}
+
+WARNING: config.trustProxy is true, so any client can declare its own address and
+escape the rate limits. Set the number of proxies in front of the backend.
+{{- else if eq (include "logtide.trustProxy" .) "false" }}
+
+NOTE: proxy headers are not trusted. If you reach the backend through a proxy of
+your own, set config.trustProxy to the number of proxies, or all users share one
+address and one sign-in limit.
+{{- end }}
+
 ================================================================================
 COMPONENTS STATUS
 ================================================================================

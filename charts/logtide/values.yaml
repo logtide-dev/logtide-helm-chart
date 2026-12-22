@@ -161,6 +161,40 @@ worker:
   affinity: {}
 
 # =============================================================================
+# EXTRA SETTINGS (backend and worker)
+# =============================================================================
+# Any other setting of LogTide, as environment variables. Values must be strings.
+#   extraEnv:
+#     - name: OTLP_MAX_BODY_BYTES
+#       value: "52428800"
+# Available, none set by the chart:
+#   SPAN_ALERT_CONCURRENCY, ERROR_NOTIFICATION_COOLDOWN_MINUTES, TZ
+#   OTLP_MAX_BODY_BYTES, OTLP_GRPC_MAX_CONNECTIONS, OTLP_GRPC_MAX_CONCURRENT_REQUESTS,
+#   OTLP_GRPC_TLS_CERT, OTLP_GRPC_TLS_KEY (files, mount them with extraVolumes)
+#   ANALYTICS_TIMEOUT_MS, SPAN_TOTALS, CLICKHOUSE_SPAN_TOTALS, CLICKHOUSE_INSERT_FLUSH_MS,
+#   CLICKHOUSE_TRACE_SUMMARY_FLUSH_MS, CLICKHOUSE_DAILY_PARTITIONS, CLICKHOUSE_TRACES_BY_HOUR
+#   MONITOR_ALLOW_PRIVATE_TARGETS, NETAPI_REPUTATION_ENABLED, NODE_EXTRA_CA_CERTS
+#   WEBHOOK_MAX_ATTEMPTS, WEBHOOK_PER_ORG_CONCURRENCY, WEBHOOK_GLOBAL_CONCURRENCY,
+#   WEBHOOK_DELIVERY_LOG_LIMIT, WEBHOOK_REQUEST_TIMEOUT_MS, WEBHOOK_DEDUP_WINDOW_MS
+#   INTERNAL_LOGGING_ENABLED, INTERNAL_LOGGING_API_URL, SERVICE_NAME
+#   AUTH_FORCE_LOCAL_LOGIN, REQUIRE_EMAIL_VERIFICATION, REGISTRATION_RATE_LIMIT_PER_HOUR,
+#   MAX_ORGANIZATIONS_PER_USER, MAX_ORGANIZATION_CREATIONS_PER_USER_PER_MONTH,
+#   RESERVED_ORGANIZATION_SLUGS, DEFAULT_ORG_RETENTION_DAYS, CAPABILITY_DEFAULTS_JSON,
+#   LOGTIDE_TERMS_URL, LOGTIDE_PRIVACY_URL, LOGTIDE_TERMS_VERSION, LOGTIDE_UPGRADE_URL,
+#   METERING_ENABLED, METERING_FLUSH_INTERVAL_MS, METERING_FLUSH_MAX_BUFFER,
+#   QUOTA_EVALUATOR_ENABLED, QUOTA_EVALUATOR_INTERVAL_MS, STORAGE_SNAPSHOT_ENABLED,
+#   STORAGE_SNAPSHOT_INTERVAL_MS, HOOKS_MODULES, LOGTIDE_EXTENSIONS
+# Secrets (put them in a Secret and use extraEnvFrom or valueFrom):
+#   INTERNAL_API_KEY, INTERNAL_DSN, GITHUB_TOKEN, LOGTIDE_ADMIN_SERVICE_TOKEN,
+#   LOGTIDE_UPGRADE_SIGNING_SECRET
+extraEnv: []
+extraEnvFrom: []
+#   - secretRef:
+#       name: my-logtide-secrets
+extraVolumes: []
+extraVolumeMounts: []
+
+# =============================================================================
 # INGRESS CONFIGURATION
 # =============================================================================
 ingress:
@@ -188,6 +222,19 @@ ingress:
     # - secretName: logtide-tls
     #   hosts:
     #     - logtide.example.com
+
+  # Optional second ingress for OTLP over gRPC (config.otlpGrpc), on its own
+  # host. nginx needs TLS to accept gRPC.
+  otlpGrpc:
+    enabled: false
+    host: otlp.example.com
+    annotations:
+      nginx.ingress.kubernetes.io/backend-protocol: "GRPC"
+      nginx.ingress.kubernetes.io/proxy-body-size: "16m"
+    tls: []
+    # - secretName: logtide-otlp-tls
+    #   hosts:
+    #     - otlp.example.com
 
 # =============================================================================
 # TIMESCALEDB CONFIGURATION (embedded - used when storageEngine: timescale)
@@ -364,6 +411,37 @@ config:
   # API key encryption secret (auto-generated if empty)
   # Used to encrypt API keys at rest. Must be at least 32 characters.
   apiKeySecret: ""
+
+  # Encrypts the tokens of notification channels, integrations and private rule
+  # repositories. 32 random bytes in base64: openssl rand -base64 32
+  # There is no default. Without it new channels store their secrets as before
+  # (not encrypted), and issue trackers and private rule repositories cannot be
+  # connected. Keep a copy: if it is lost or changed, those destinations must be
+  # connected again.
+  encryptionKey: ""
+  # Or read it from a secret you manage (takes precedence over encryptionKey)
+  encryptionKeyExistingSecret: ""
+  encryptionKeyExistingSecretKey: "LOGTIDE_ENCRYPTION_KEY"
+
+  # Daily download of AI model prices from https://models.dev (nothing is sent).
+  # false keeps the prices shipped with the release, e.g. without internet access.
+  aiPricesDownload:
+    enabled: true
+
+  # OTLP over gRPC (logs, traces, metrics), served by the backend on its own
+  # port. To reach it from outside the cluster see ingress.otlpGrpc.
+  otlpGrpc:
+    enabled: true
+    port: 4317
+    # Address shown in the setup instructions, e.g. https://otlp.example.com
+    publicUrl: ""
+
+  # Allow rule repositories on private network addresses. Whoever administers an
+  # organization chooses the address the server connects to.
+  sigmaRepositoriesAllowPrivate: false
+
+  # Log and metric alert rules the worker evaluates at the same time (2 to 16)
+  logAlertConcurrency: 5
 
   # CORS origins (comma-separated). Defaults to ingress host when enabled.
   corsOrigins: ""

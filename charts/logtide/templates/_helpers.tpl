@@ -161,6 +161,17 @@ TRUST_PROXY value. Unset follows the chart's ingress: one proxy, or none.
 {{- end }}
 
 {{/*
+OTLP gRPC on unless set to false. Nil safe for upgrades with --reuse-values.
+*/}}
+{{- define "logtide.otlpGrpc.enabled" -}}
+{{- if ne (toString (.Values.config.otlpGrpc).enabled) "false" -}}true{{- end -}}
+{{- end }}
+
+{{- define "logtide.otlpGrpc.port" -}}
+{{- (.Values.config.otlpGrpc).port | default 4317 | int -}}
+{{- end }}
+
+{{/*
 Database host
 */}}
 {{- define "logtide.database.host" -}}

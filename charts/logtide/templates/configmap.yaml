@@ -26,6 +26,24 @@ data:
   CORS_ORIGINS: "https://{{ (index .Values.ingress.hosts 0).host }}"
   {{- end }}
 
+  # AI model prices
+  AI_PRICES_DOWNLOAD_ENABLED: {{ ne (toString (.Values.config.aiPricesDownload).enabled) "false" | quote }}
+
+  # OTLP over gRPC
+  {{- if include "logtide.otlpGrpc.enabled" . }}
+  OTLP_GRPC_ENABLED: "true"
+  OTLP_GRPC_PORT: {{ include "logtide.otlpGrpc.port" . | quote }}
+  {{- with (.Values.config.otlpGrpc).publicUrl }}
+  OTLP_GRPC_PUBLIC_URL: {{ . | quote }}
+  {{- end }}
+  {{- else }}
+  OTLP_GRPC_ENABLED: "false"
+  {{- end }}
+
+  # Detection rules and alerts
+  SIGMA_REPOSITORIES_ALLOW_PRIVATE: {{ .Values.config.sigmaRepositoriesAllowPrivate | default false | quote }}
+  LOG_ALERT_CONCURRENCY: {{ .Values.config.logAlertConcurrency | default 5 | quote }}
+
   # Caching
   CACHE_ENABLED: {{ .Values.config.cache.enabled | quote }}
   CACHE_TTL: {{ .Values.config.cache.ttl | quote }}

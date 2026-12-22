@@ -43,12 +43,27 @@ spec:
             - name: http
               containerPort: {{ .Values.backend.containerPort }}
               protocol: TCP
+            {{- if include "logtide.otlpGrpc.enabled" . }}
+            - name: otlp-grpc
+              containerPort: {{ include "logtide.otlpGrpc.port" . }}
+              protocol: TCP
+            {{- end }}
           envFrom:
             - configMapRef:
                 name: {{ include "logtide.configMapName" . }}
             - secretRef:
                 name: {{ include "logtide.secretsName" . }}
+            {{- with .Values.extraEnvFrom }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
           env:
+            {{- if .Values.config.encryptionKeyExistingSecret }}
+            - name: LOGTIDE_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.config.encryptionKeyExistingSecret }}
+                  key: {{ .Values.config.encryptionKeyExistingSecretKey | default "LOGTIDE_ENCRYPTION_KEY" }}
+            {{- end }}
             - name: DATABASE_HOST
               value: {{ include "logtide.database.host" . | quote }}
             - name: DATABASE_PORT
@@ -102,6 +117,13 @@ spec:
                   key: {{ .Values.mongodb.existingSecretPasswordKey }}
             {{- end }}
             {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.extraVolumeMounts }}
+          volumeMounts:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           {{- if .Values.backend.livenessProbe.enabled }}
           livenessProbe:
             httpGet:
@@ -124,6 +146,10 @@ spec:
           {{- end }}
           resources:
             {{- toYaml .Values.backend.resources | nindent 12 }}
+      {{- with .Values.extraVolumes }}
+      volumes:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- with .Values.backend.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
