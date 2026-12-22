@@ -68,6 +68,9 @@ data:
   MONGODB_PORT: {{ .Values.mongodb.port | quote }}
   MONGODB_DATABASE: {{ .Values.mongodb.database | quote }}
   MONGODB_USERNAME: {{ .Values.mongodb.username | quote }}
+  {{- if or .Values.mongodb.auth (and (not .Values.mongodb.username) (not .Values.mongodb.password)) }}
+  MONGODB_AUTH: {{ .Values.mongodb.auth | default "none" | quote }}
+  {{- end }}
   {{- if .Values.mongodb.authSource }}
   MONGODB_AUTH_SOURCE: {{ .Values.mongodb.authSource | quote }}
   {{- end }}

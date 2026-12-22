@@ -273,6 +273,10 @@ mongodb:
   username: ""
   password: ""
   authSource: ""
+  # "none" for a MongoDB without authentication. Since 1.10 the backend does not
+  # start without username and password otherwise. When both are empty the
+  # chart sets it on its own. Ignored with uri.
+  auth: ""
   # Use existing secret for uri or password
   existingSecret: ""
   existingSecretPasswordKey: "password"
