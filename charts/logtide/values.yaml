@@ -146,7 +146,9 @@ worker:
       memory: 256Mi
     limits:
       cpu: 500m
-      memory: 512Mi
+      # Alert, detection and rule repository jobs need more than 512Mi.
+      # Node sizes its heap from this limit, no NODE_OPTIONS are needed.
+      memory: 1Gi
 
   autoscaling:
     enabled: true
