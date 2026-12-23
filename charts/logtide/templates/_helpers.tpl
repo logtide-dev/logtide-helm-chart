@@ -291,3 +291,51 @@ cluster already has, else a new random one. lookup returns nothing with
 {{- randAlphaNum .length | b64enc -}}
 {{- end -}}
 {{- end }}
+
+{{/*
+Key of the database password: configurable only for a secret of the user.
+*/}}
+{{- define "logtide.database.secretKey" -}}
+{{- if and (not .Values.timescaledb.enabled) .Values.externalDatabase.existingSecret -}}
+{{- .Values.externalDatabase.existingSecretPasswordKey | default "password" -}}
+{{- else -}}
+password
+{{- end -}}
+{{- end }}
+
+{{- define "logtide.redis.secretKey" -}}
+{{- if and (not .Values.redis.enabled) .Values.externalRedis.existingSecret -}}
+{{- .Values.externalRedis.existingSecretPasswordKey | default "password" -}}
+{{- else -}}
+password
+{{- end -}}
+{{- end }}
+
+{{/*
+MongoDB connects with a URI: from the values or from the user's secret.
+*/}}
+{{- define "logtide.mongodb.useUri" -}}
+{{- if or .Values.mongodb.uri (and .Values.mongodb.existingSecret .Values.mongodb.existingSecretUriKey) -}}true{{- end -}}
+{{- end }}
+
+{{/*
+SMTP credentials from the user's secret. Optional keys: a relay may need none.
+*/}}
+{{- define "logtide.smtp.env" -}}
+{{- with .Values.config.smtp -}}
+{{- if and .enabled .existingSecret -}}
+- name: SMTP_USER
+  valueFrom:
+    secretKeyRef:
+      name: {{ .existingSecret }}
+      key: {{ .existingSecretUserKey | default "SMTP_USER" }}
+      optional: true
+- name: SMTP_PASS
+  valueFrom:
+    secretKeyRef:
+      name: {{ .existingSecret }}
+      key: {{ .existingSecretPasswordKey | default "SMTP_PASS" }}
+      optional: true
+{{- end -}}
+{{- end -}}
+{{- end }}

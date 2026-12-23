@@ -327,6 +327,8 @@ mongodb:
   # Use existing secret for uri or password
   existingSecret: ""
   existingSecretPasswordKey: "password"
+  # Set it to read the connection URI from this key of existingSecret
+  existingSecretUriKey: ""
 
 # =============================================================================
 # REDIS CONFIGURATION
@@ -477,8 +479,10 @@ config:
     user: ""
     pass: ""
     from: "noreply@logtide.dev"
-    # Use existing secret for SMTP credentials
+    # Use existing secret for SMTP credentials (user and pass above are ignored)
     existingSecret: ""
+    existingSecretUserKey: "SMTP_USER"
+    existingSecretPasswordKey: "SMTP_PASS"
 
   # Initial admin user (created on first deployment if no users exist)
   initialAdmin:

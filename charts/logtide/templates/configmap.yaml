@@ -81,7 +81,7 @@ data:
 
   # MongoDB (when storageEngine: mongodb)
   {{- if eq .Values.config.storageEngine "mongodb" }}
-  {{- if not .Values.mongodb.uri }}
+  {{- if not (include "logtide.mongodb.useUri" .) }}
   MONGODB_HOST: {{ .Values.mongodb.host | quote }}
   MONGODB_PORT: {{ .Values.mongodb.port | quote }}
   MONGODB_DATABASE: {{ .Values.mongodb.database | quote }}

@@ -76,7 +76,7 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: {{ include "logtide.database.secretName" . }}
-                  key: password
+                  key: {{ include "logtide.database.secretKey" . }}
             - name: DATABASE_URL
               value: "postgresql://$(DATABASE_USER):$(DATABASE_PASSWORD)@$(DATABASE_HOST):$(DATABASE_PORT)/$(DATABASE_NAME)"
             - name: REDIS_HOST
@@ -88,7 +88,7 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: {{ include "logtide.redis.secretName" . }}
-                  key: password
+                  key: {{ include "logtide.redis.secretKey" . }}
             - name: REDIS_URL
               value: "redis://:$(REDIS_PASSWORD)@$(REDIS_HOST):$(REDIS_PORT)"
             {{- else }}
@@ -100,22 +100,25 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: {{ if .Values.clickhouse.existingSecret }}{{ .Values.clickhouse.existingSecret }}{{ else }}{{ include "logtide.fullname" . }}-clickhouse{{ end }}
-                  key: {{ .Values.clickhouse.existingSecretPasswordKey }}
+                  key: {{ if .Values.clickhouse.existingSecret }}{{ .Values.clickhouse.existingSecretPasswordKey | default "password" }}{{ else }}password{{ end }}
             {{- end }}
             {{- if eq .Values.config.storageEngine "mongodb" }}
-            {{- if .Values.mongodb.uri }}
+            {{- if include "logtide.mongodb.useUri" . }}
             - name: MONGODB_URI
               valueFrom:
                 secretKeyRef:
                   name: {{ if .Values.mongodb.existingSecret }}{{ .Values.mongodb.existingSecret }}{{ else }}{{ include "logtide.fullname" . }}-mongodb{{ end }}
-                  key: {{ if .Values.mongodb.existingSecret }}{{ .Values.mongodb.existingSecretPasswordKey }}{{ else }}uri{{ end }}
+                  key: {{ if .Values.mongodb.existingSecret }}{{ .Values.mongodb.existingSecretUriKey | default .Values.mongodb.existingSecretPasswordKey }}{{ else }}uri{{ end }}
             {{- else }}
             - name: MONGODB_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: {{ if .Values.mongodb.existingSecret }}{{ .Values.mongodb.existingSecret }}{{ else }}{{ include "logtide.fullname" . }}-mongodb{{ end }}
-                  key: {{ .Values.mongodb.existingSecretPasswordKey }}
+                  key: {{ if .Values.mongodb.existingSecret }}{{ .Values.mongodb.existingSecretPasswordKey | default "password" }}{{ else }}password{{ end }}
             {{- end }}
+            {{- end }}
+            {{- with include "logtide.smtp.env" . }}
+            {{- . | nindent 12 }}
             {{- end }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
