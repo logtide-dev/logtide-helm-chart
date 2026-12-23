@@ -339,3 +339,100 @@ SMTP credentials from the user's secret. Optional keys: a relay may need none.
 {{- end -}}
 {{- end -}}
 {{- end }}
+
+{{/*
+"true" when a part may not be put in a URL as it is. Takes a list of parts.
+*/}}
+{{- define "logtide.urlUnsafe" -}}
+{{- $unsafe := false -}}
+{{- range . -}}
+{{- if not (regexMatch "^[A-Za-z0-9._~-]*$" (toString (default "" .))) }}{{ $unsafe = true }}{{ end -}}
+{{- end -}}
+{{- if $unsafe -}}true{{- end -}}
+{{- end }}
+
+{{/*
+Password of a chart managed database or Redis: the value, else the one the
+cluster already has. A generated one is alphanumeric.
+*/}}
+{{- define "logtide.ownPassword" -}}
+{{- if .value -}}
+{{- .value | toString -}}
+{{- else -}}
+{{- $data := (lookup "v1" "Secret" .root.Release.Namespace .secret).data | default dict -}}
+{{- index $data "password" | default "" | b64dec -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+DATABASE_URL as the chart has always built it, when every part is safe in a URL.
+Otherwise, and for a secret of the user that the chart cannot read, the separate
+DB_* settings: the backend encodes them.
+*/}}
+{{- define "logtide.database.urlEnv" -}}
+{{- $parts := false -}}
+{{- if .Values.timescaledb.enabled -}}
+{{- $password := include "logtide.ownPassword" (dict "root" . "value" .Values.timescaledb.auth.password "secret" (include "logtide.database.secretName" .)) -}}
+{{- $parts = include "logtide.urlUnsafe" (list .Values.timescaledb.auth.username $password .Values.timescaledb.auth.database) -}}
+{{- else if .Values.externalDatabase.existingSecret -}}
+{{- $parts = true -}}
+{{- else -}}
+{{- $parts = include "logtide.urlUnsafe" (list .Values.externalDatabase.username .Values.externalDatabase.password .Values.externalDatabase.database) -}}
+{{- end -}}
+{{- if $parts -}}
+- name: DB_HOST
+  value: "$(DATABASE_HOST)"
+- name: DB_PORT
+  value: "$(DATABASE_PORT)"
+- name: DB_NAME
+  value: "$(DATABASE_NAME)"
+- name: DB_USER
+  value: "$(DATABASE_USER)"
+- name: DB_PASSWORD
+  value: "$(DATABASE_PASSWORD)"
+{{- else -}}
+- name: DATABASE_URL
+  value: "postgresql://$(DATABASE_USER):$(DATABASE_PASSWORD)@$(DATABASE_HOST):$(DATABASE_PORT)/$(DATABASE_NAME)"
+{{- end -}}
+{{- end }}
+
+{{/*
+REDIS_URL, or nothing: without it the backend builds the URL from REDIS_HOST,
+REDIS_PORT and REDIS_PASSWORD and encodes the password.
+*/}}
+{{- define "logtide.redis.urlEnv" -}}
+{{- if or .Values.redis.enabled .Values.redis.auth.enabled -}}
+{{- $parts := false -}}
+{{- if .Values.redis.enabled -}}
+{{- $password := include "logtide.ownPassword" (dict "root" . "value" .Values.redis.auth.password "secret" (include "logtide.redis.secretName" .)) -}}
+{{- $parts = include "logtide.urlUnsafe" (list $password) -}}
+{{- else if .Values.externalRedis.existingSecret -}}
+{{- $parts = true -}}
+{{- else -}}
+{{- $parts = include "logtide.urlUnsafe" (list .Values.externalRedis.password) -}}
+{{- end -}}
+{{- if not $parts -}}
+- name: REDIS_URL
+  value: "redis://:$(REDIS_PASSWORD)@$(REDIS_HOST):$(REDIS_PORT)"
+{{- end -}}
+{{- else -}}
+- name: REDIS_URL
+  value: "redis://$(REDIS_HOST):$(REDIS_PORT)"
+{{- end -}}
+{{- end }}
+
+{{/*
+Ports of the MongoDB servers: from mongodb.uri when given, else mongodb.port.
+*/}}
+{{- define "logtide.mongodb.ports" -}}
+{{- $ports := list -}}
+{{- if .Values.mongodb.uri -}}
+{{- $hosts := .Values.mongodb.uri | trim | regexFind "//[^/?]*" | trimPrefix "//" -}}
+{{- range splitList "," (regexReplaceAll "^.*@" $hosts "") -}}
+{{- $ports = append $ports (regexFind ":[0-9]+$" . | trimPrefix ":" | default "27017" | int) -}}
+{{- end -}}
+{{- else -}}
+{{- $ports = list (.Values.mongodb.port | default 27017 | int) -}}
+{{- end -}}
+{{- $ports | uniq | toJson -}}
+{{- end }}
