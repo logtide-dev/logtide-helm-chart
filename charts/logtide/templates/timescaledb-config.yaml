@@ -18,7 +18,7 @@ data:
     work_mem = {{ .Values.timescaledb.config.work_mem | default "16MB" }}
 
     # TimescaleDB Settings
-    timescaledb.max_background_workers = {{ .Values.timescaledb.config.timescaledb_max_background_workers | default 8 }}
+    timescaledb.max_background_workers = {{ index .Values.timescaledb.config "timescaledb.max_background_workers" | default 8 }}
 
     # WAL Settings
     wal_level = replica

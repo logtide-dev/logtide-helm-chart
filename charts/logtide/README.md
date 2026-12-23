@@ -115,10 +115,12 @@ The following table lists the configurable parameters and their default values.
 | `config.logLevel` | Log level | `info` |
 | `config.jwtSecret` | JWT secret | `""` (auto-generated) |
 | `config.sessionSecret` | Session secret | `""` (auto-generated) |
-| `config.rateLimit.auth` | Auth rate limit | `10` |
-| `config.rateLimit.ingestion` | Ingestion rate limit | `200` |
+| `config.apiKeySecret` | API key secret | `""` (auto-generated) |
+| `config.rateLimit.max` | Requests per window | `1000` |
+| `config.authRateLimit.login` | Login attempts per window | `20` |
 | `config.retention.logs` | Log retention (days) | `30` |
 | `config.smtp.enabled` | Enable SMTP | `false` |
+| `config.smtp.existingSecret` | Secret with `SMTP_USER` and `SMTP_PASS` | `""` |
 
 ### Monitoring
 

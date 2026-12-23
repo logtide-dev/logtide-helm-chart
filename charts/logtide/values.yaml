@@ -1,6 +1,10 @@
 # LogTide Helm Chart - Default Values
 # https://logtide.dev
 
+# Override the chart name or the full resource name
+nameOverride: ""
+fullnameOverride: ""
+
 # Global settings
 global:
   # Image pull secrets for private registries
