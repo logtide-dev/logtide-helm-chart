@@ -137,6 +137,28 @@ The following table lists the configurable parameters and their default values.
 | `networkPolicy.enabled` | Enable the NetworkPolicy | `false` |
 | `networkPolicy.ingressController.namespaceSelector` | Namespace selector of the ingress controller | `{}` (common controller namespaces) |
 | `networkPolicy.allowedNamespaces` | Other namespaces allowed in | `[]` |
+| `networkPolicy.externalServices.database` | Allowed destinations of the external PostgreSQL | `[]` (any) |
+| `networkPolicy.externalServices.redis` | Same, external Redis | `[]` (any) |
+| `networkPolicy.externalServices.clickhouse` | Same, ClickHouse | `[]` (any) |
+| `networkPolicy.externalServices.mongodb` | Same, MongoDB | `[]` (any) |
+
+With the policy on, outgoing connections to an external PostgreSQL, Redis,
+ClickHouse or MongoDB are allowed on their port only (MongoDB: the ports in
+`mongodb.uri`, else `mongodb.port`; set `mongodb.port` when the URI comes from a
+secret).
+
+## Passwords and connection URLs
+
+Write passwords as they are. When one (or the database user or name) has
+characters that are not safe in a URL, such as `@ # / : ? %` or a space, the
+chart passes `DB_HOST`, `DB_USER`, `DB_PASSWORD`, ... and leaves out
+`DATABASE_URL` and `REDIS_URL`: the backend builds and encodes them. It does the
+same with `externalDatabase.existingSecret` and `externalRedis.existingSecret`,
+whose content it cannot read. This needs backend images 1.6.1 or later. A
+`DATABASE_URL` or `REDIS_URL` set in `extraEnv` still wins.
+
+`mongodb.uri` (also from a secret) is passed on unchanged: percent-encode user
+and password in it.
 
 ## Persistence
 

@@ -292,7 +292,10 @@ externalDatabase:
   database: logtide
   username: logtide
   password: ""
-  # Use existing secret
+  # Use existing secret. With one, or with a user, password or database name
+  # that has characters not safe in a URL, the chart passes DB_HOST, DB_USER,
+  # DB_PASSWORD, ... instead of DATABASE_URL and the backend encodes them
+  # (images 1.6.1 and later). Write the password as it is, never encoded.
   existingSecret: ""
   existingSecretPasswordKey: "password"
 
@@ -316,6 +319,8 @@ clickhouse:
 mongodb:
   # Option 1: full connection URI (takes precedence over individual settings)
   # e.g. "mongodb://user:pass@host:27017/logtide?authSource=admin"
+  # The chart passes it on as it is: percent-encode user and password here (not
+  # in option 2, where the backend does it).
   uri: ""
   # Option 2: individual connection settings
   host: ""
@@ -562,3 +567,18 @@ networkPolicy:
     namespaceSelector: {}
   # Allow traffic from specific namespaces
   allowedNamespaces: []
+  # Outgoing connections to a PostgreSQL, Redis, ClickHouse or MongoDB that the
+  # chart does not run are allowed on their port, to any address. To narrow one,
+  # list its destinations:
+  #   database:
+  #     - ipBlock:
+  #         cidr: 10.20.0.0/24
+  #     - namespaceSelector:
+  #         matchLabels:
+  #           kubernetes.io/metadata.name: databases
+  # For a Service in the cluster the port must be the one of its pods.
+  externalServices:
+    database: []
+    redis: []
+    clickhouse: []
+    mongodb: []
