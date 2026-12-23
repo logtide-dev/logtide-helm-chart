@@ -16,11 +16,23 @@ spec:
     # Allow traffic from ingress controller
     - from:
         - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: ingress-nginx
+            {{- with (.Values.networkPolicy.ingressController).namespaceSelector }}
+            {{- toYaml . | nindent 12 }}
+            {{- else }}
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values: [ingress-nginx, nginx-ingress, traefik, kube-system, projectcontour, haproxy-controller, kong]
+            {{- end }}
       ports:
         - protocol: TCP
           port: 3000
+        - protocol: TCP
+          port: {{ .Values.backend.containerPort }}
+        {{- if and (.Values.ingress.otlpGrpc).enabled (include "logtide.otlpGrpc.enabled" .) }}
+        - protocol: TCP
+          port: {{ include "logtide.otlpGrpc.port" . }}
+        {{- end }}
     # Allow traffic within the namespace
     - from:
         - podSelector: {}
@@ -60,4 +72,47 @@ spec:
           port: 587
         - protocol: TCP
           port: 465
+    {{- $peers := .Values.networkPolicy.externalServices | default dict }}
+    {{- if and (not .Values.timescaledb.enabled) .Values.externalDatabase.host }}
+    # External PostgreSQL
+    - ports:
+        - protocol: TCP
+          port: {{ .Values.externalDatabase.port }}
+      {{- with $peers.database }}
+      to:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    {{- end }}
+    {{- if and (not .Values.redis.enabled) .Values.externalRedis.host }}
+    # External Redis
+    - ports:
+        - protocol: TCP
+          port: {{ .Values.externalRedis.port }}
+      {{- with $peers.redis }}
+      to:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    {{- end }}
+    {{- if and (eq .Values.config.storageEngine "clickhouse") .Values.clickhouse.host }}
+    # ClickHouse
+    - ports:
+        - protocol: TCP
+          port: {{ .Values.clickhouse.port }}
+      {{- with $peers.clickhouse }}
+      to:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    {{- end }}
+    {{- if and (eq .Values.config.storageEngine "mongodb") (or .Values.mongodb.host (include "logtide.mongodb.useUri" .)) }}
+    # MongoDB
+    - ports:
+        {{- range include "logtide.mongodb.ports" . | fromJsonArray }}
+        - protocol: TCP
+          port: {{ . }}
+        {{- end }}
+      {{- with $peers.mongodb }}
+      to:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    {{- end }}
 {{- end }}

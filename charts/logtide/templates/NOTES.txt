@@ -33,6 +33,50 @@ Then open http://localhost:3000 in your browser.
 
 {{- end }}
 
+{{- $unset := list }}
+{{- if not .Values.config.apiKeySecret }}{{ $unset = append $unset "config.apiKeySecret" }}{{ end }}
+{{- if not .Values.config.jwtSecret }}{{ $unset = append $unset "config.jwtSecret" }}{{ end }}
+{{- if not .Values.config.sessionSecret }}{{ $unset = append $unset "config.sessionSecret" }}{{ end }}
+{{- if .Values.timescaledb.enabled }}
+{{- if not .Values.timescaledb.auth.password }}{{ $unset = append $unset "timescaledb.auth.password" }}{{ end }}
+{{- if not .Values.timescaledb.auth.postgresPassword }}{{ $unset = append $unset "timescaledb.auth.postgresPassword" }}{{ end }}
+{{- end }}
+{{- if and .Values.redis.enabled (not .Values.redis.auth.password) }}{{ $unset = append $unset "redis.auth.password" }}{{ end }}
+{{- if $unset }}
+
+WARNING: generated secrets ({{ join ", " $unset }}).
+They are created once and kept on "helm upgrade". "helm template" and GitOps
+tools (Argo CD and others) cannot read the cluster and create new ones on every
+render, which breaks the installation: set these values there.
+{{- end }}
+
+{{- if and (eq .Values.config.storageEngine "mongodb") (include "logtide.mongodb.useUri" .) }}
+
+NOTE: the MongoDB URI is used as it is. User and password in it must be
+percent-encoded (@ is %40, # is %23, / is %2F).
+{{- end }}
+{{- if and .Values.networkPolicy.enabled (eq .Values.config.storageEngine "mongodb") .Values.mongodb.existingSecret .Values.mongodb.existingSecretUriKey (not .Values.mongodb.uri) }}
+
+NOTE: the NetworkPolicy allows MongoDB on port {{ .Values.mongodb.port }} (mongodb.port): the chart
+cannot read the URI in your secret.
+{{- end }}
+{{- if not (or .Values.config.encryptionKey .Values.config.encryptionKeyExistingSecret) }}
+
+WARNING: no encryption key (config.encryptionKey). New channel secrets are not
+encrypted, issue trackers and private rule repositories cannot be connected.
+Generate one with: openssl rand -base64 32 (and keep a copy).
+{{- end }}
+{{- if eq (include "logtide.trustProxy" .) "true" }}
+
+WARNING: config.trustProxy is true, so any client can declare its own address and
+escape the rate limits. Set the number of proxies in front of the backend.
+{{- else if eq (include "logtide.trustProxy" .) "false" }}
+
+NOTE: proxy headers are not trusted. If you reach the backend through a proxy of
+your own, set config.trustProxy to the number of proxies, or all users share one
+address and one sign-in limit.
+{{- end }}
+
 ================================================================================
 COMPONENTS STATUS
 ================================================================================

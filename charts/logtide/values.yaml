@@ -1,6 +1,10 @@
 # LogTide Helm Chart - Default Values
 # https://logtide.dev
 
+# Override the chart name or the full resource name
+nameOverride: ""
+fullnameOverride: ""
+
 # Global settings
 global:
   # Image pull secrets for private registries
@@ -146,7 +150,9 @@ worker:
       memory: 256Mi
     limits:
       cpu: 500m
-      memory: 512Mi
+      # Alert, detection and rule repository jobs need more than 512Mi.
+      # Node sizes its heap from this limit, no NODE_OPTIONS are needed.
+      memory: 1Gi
 
   autoscaling:
     enabled: true
@@ -157,6 +163,40 @@ worker:
   nodeSelector: {}
   tolerations: []
   affinity: {}
+
+# =============================================================================
+# EXTRA SETTINGS (backend and worker)
+# =============================================================================
+# Any other setting of LogTide, as environment variables. Values must be strings.
+#   extraEnv:
+#     - name: OTLP_MAX_BODY_BYTES
+#       value: "52428800"
+# Available, none set by the chart:
+#   SPAN_ALERT_CONCURRENCY, ERROR_NOTIFICATION_COOLDOWN_MINUTES, TZ
+#   OTLP_MAX_BODY_BYTES, OTLP_GRPC_MAX_CONNECTIONS, OTLP_GRPC_MAX_CONCURRENT_REQUESTS,
+#   OTLP_GRPC_TLS_CERT, OTLP_GRPC_TLS_KEY (files, mount them with extraVolumes)
+#   ANALYTICS_TIMEOUT_MS, SPAN_TOTALS, CLICKHOUSE_SPAN_TOTALS, CLICKHOUSE_INSERT_FLUSH_MS,
+#   CLICKHOUSE_TRACE_SUMMARY_FLUSH_MS, CLICKHOUSE_DAILY_PARTITIONS, CLICKHOUSE_TRACES_BY_HOUR
+#   MONITOR_ALLOW_PRIVATE_TARGETS, NETAPI_REPUTATION_ENABLED, NODE_EXTRA_CA_CERTS
+#   WEBHOOK_MAX_ATTEMPTS, WEBHOOK_PER_ORG_CONCURRENCY, WEBHOOK_GLOBAL_CONCURRENCY,
+#   WEBHOOK_DELIVERY_LOG_LIMIT, WEBHOOK_REQUEST_TIMEOUT_MS, WEBHOOK_DEDUP_WINDOW_MS
+#   INTERNAL_LOGGING_ENABLED, INTERNAL_LOGGING_API_URL, SERVICE_NAME
+#   AUTH_FORCE_LOCAL_LOGIN, REQUIRE_EMAIL_VERIFICATION, REGISTRATION_RATE_LIMIT_PER_HOUR,
+#   MAX_ORGANIZATIONS_PER_USER, MAX_ORGANIZATION_CREATIONS_PER_USER_PER_MONTH,
+#   RESERVED_ORGANIZATION_SLUGS, DEFAULT_ORG_RETENTION_DAYS, CAPABILITY_DEFAULTS_JSON,
+#   LOGTIDE_TERMS_URL, LOGTIDE_PRIVACY_URL, LOGTIDE_TERMS_VERSION, LOGTIDE_UPGRADE_URL,
+#   METERING_ENABLED, METERING_FLUSH_INTERVAL_MS, METERING_FLUSH_MAX_BUFFER,
+#   QUOTA_EVALUATOR_ENABLED, QUOTA_EVALUATOR_INTERVAL_MS, STORAGE_SNAPSHOT_ENABLED,
+#   STORAGE_SNAPSHOT_INTERVAL_MS, HOOKS_MODULES, LOGTIDE_EXTENSIONS
+# Secrets (put them in a Secret and use extraEnvFrom or valueFrom):
+#   INTERNAL_API_KEY, INTERNAL_DSN, GITHUB_TOKEN, LOGTIDE_ADMIN_SERVICE_TOKEN,
+#   LOGTIDE_UPGRADE_SIGNING_SECRET
+extraEnv: []
+extraEnvFrom: []
+#   - secretRef:
+#       name: my-logtide-secrets
+extraVolumes: []
+extraVolumeMounts: []
 
 # =============================================================================
 # INGRESS CONFIGURATION
@@ -186,6 +226,19 @@ ingress:
     # - secretName: logtide-tls
     #   hosts:
     #     - logtide.example.com
+
+  # Optional second ingress for OTLP over gRPC (config.otlpGrpc), on its own
+  # host. nginx needs TLS to accept gRPC.
+  otlpGrpc:
+    enabled: false
+    host: otlp.example.com
+    annotations:
+      nginx.ingress.kubernetes.io/backend-protocol: "GRPC"
+      nginx.ingress.kubernetes.io/proxy-body-size: "16m"
+    tls: []
+    # - secretName: logtide-otlp-tls
+    #   hosts:
+    #     - otlp.example.com
 
 # =============================================================================
 # TIMESCALEDB CONFIGURATION (embedded - used when storageEngine: timescale)
@@ -239,7 +292,10 @@ externalDatabase:
   database: logtide
   username: logtide
   password: ""
-  # Use existing secret
+  # Use existing secret. With one, or with a user, password or database name
+  # that has characters not safe in a URL, the chart passes DB_HOST, DB_USER,
+  # DB_PASSWORD, ... instead of DATABASE_URL and the backend encodes them
+  # (images 1.6.1 and later). Write the password as it is, never encoded.
   existingSecret: ""
   existingSecretPasswordKey: "password"
 
@@ -263,6 +319,8 @@ clickhouse:
 mongodb:
   # Option 1: full connection URI (takes precedence over individual settings)
   # e.g. "mongodb://user:pass@host:27017/logtide?authSource=admin"
+  # The chart passes it on as it is: percent-encode user and password here (not
+  # in option 2, where the backend does it).
   uri: ""
   # Option 2: individual connection settings
   host: ""
@@ -271,9 +329,15 @@ mongodb:
   username: ""
   password: ""
   authSource: ""
+  # "none" for a MongoDB without authentication. Since 1.10 the backend does not
+  # start without username and password otherwise. When both are empty the
+  # chart sets it on its own. Ignored with uri.
+  auth: ""
   # Use existing secret for uri or password
   existingSecret: ""
   existingSecretPasswordKey: "password"
+  # Set it to read the connection URI from this key of existingSecret
+  existingSecretUriKey: ""
 
 # =============================================================================
 # REDIS CONFIGURATION
@@ -333,9 +397,17 @@ config:
   # - mongodb: uses external MongoDB (configure mongodb section)
   storageEngine: timescale
 
-  # Trust reverse proxy headers (X-Forwarded-For, X-Forwarded-Proto)
-  # Set to true when running behind nginx/traefik ingress
-  trustProxy: true
+  # Number of proxies in front of the backend that add to X-Forwarded-For.
+  # The client address drives the per-address rate limits (sign-in included)
+  # and the audit log.
+  #   ""     automatic: 1 when ingress.enabled is true, otherwise false
+  #   1      only the ingress controller (or one reverse proxy)
+  #   2      a CDN or external load balancer (Cloudflare, ...) in front of it
+  #   false  no proxy: the address of the connection is used
+  # A list of proxy IPs/CIDRs ("10.0.0.0/8") works too. true trusts every hop,
+  # so a client can declare any address and escape the limits: do not use it.
+  # Too low a number makes all users share one address and one limit.
+  trustProxy: ""
 
   # Frontend URL for OIDC redirects
   # Defaults to https://{ingress-host} when ingress is enabled
@@ -350,6 +422,37 @@ config:
   # API key encryption secret (auto-generated if empty)
   # Used to encrypt API keys at rest. Must be at least 32 characters.
   apiKeySecret: ""
+
+  # Encrypts the tokens of notification channels, integrations and private rule
+  # repositories. 32 random bytes in base64: openssl rand -base64 32
+  # There is no default. Without it new channels store their secrets as before
+  # (not encrypted), and issue trackers and private rule repositories cannot be
+  # connected. Keep a copy: if it is lost or changed, those destinations must be
+  # connected again.
+  encryptionKey: ""
+  # Or read it from a secret you manage (takes precedence over encryptionKey)
+  encryptionKeyExistingSecret: ""
+  encryptionKeyExistingSecretKey: "LOGTIDE_ENCRYPTION_KEY"
+
+  # Daily download of AI model prices from https://models.dev (nothing is sent).
+  # false keeps the prices shipped with the release, e.g. without internet access.
+  aiPricesDownload:
+    enabled: true
+
+  # OTLP over gRPC (logs, traces, metrics), served by the backend on its own
+  # port. To reach it from outside the cluster see ingress.otlpGrpc.
+  otlpGrpc:
+    enabled: true
+    port: 4317
+    # Address shown in the setup instructions, e.g. https://otlp.example.com
+    publicUrl: ""
+
+  # Allow rule repositories on private network addresses. Whoever administers an
+  # organization chooses the address the server connects to.
+  sigmaRepositoriesAllowPrivate: false
+
+  # Log and metric alert rules the worker evaluates at the same time (2 to 16)
+  logAlertConcurrency: 5
 
   # CORS origins (comma-separated). Defaults to ingress host when enabled.
   corsOrigins: ""
@@ -385,8 +488,10 @@ config:
     user: ""
     pass: ""
     from: "noreply@logtide.dev"
-    # Use existing secret for SMTP credentials
+    # Use existing secret for SMTP credentials (user and pass above are ignored)
     existingSecret: ""
+    existingSecretUserKey: "SMTP_USER"
+    existingSecretPasswordKey: "SMTP_PASS"
 
   # Initial admin user (created on first deployment if no users exist)
   initialAdmin:
@@ -453,5 +558,27 @@ serviceAccount:
 # =============================================================================
 networkPolicy:
   enabled: false
+  ingressController:
+    # Namespace of the ingress controller, allowed to reach frontend and backend.
+    # Empty allows the namespaces ingress-nginx, nginx-ingress, traefik,
+    # kube-system, projectcontour, haproxy-controller and kong. For another one:
+    #   matchLabels:
+    #     kubernetes.io/metadata.name: my-ingress
+    namespaceSelector: {}
   # Allow traffic from specific namespaces
   allowedNamespaces: []
+  # Outgoing connections to a PostgreSQL, Redis, ClickHouse or MongoDB that the
+  # chart does not run are allowed on their port, to any address. To narrow one,
+  # list its destinations:
+  #   database:
+  #     - ipBlock:
+  #         cidr: 10.20.0.0/24
+  #     - namespaceSelector:
+  #         matchLabels:
+  #           kubernetes.io/metadata.name: databases
+  # For a Service in the cluster the port must be the one of its pods.
+  externalServices:
+    database: []
+    redis: []
+    clickhouse: []
+    mongodb: []

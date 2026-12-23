@@ -43,12 +43,27 @@ spec:
             - name: http
               containerPort: {{ .Values.backend.containerPort }}
               protocol: TCP
+            {{- if include "logtide.otlpGrpc.enabled" . }}
+            - name: otlp-grpc
+              containerPort: {{ include "logtide.otlpGrpc.port" . }}
+              protocol: TCP
+            {{- end }}
           envFrom:
             - configMapRef:
                 name: {{ include "logtide.configMapName" . }}
             - secretRef:
                 name: {{ include "logtide.secretsName" . }}
+            {{- with .Values.extraEnvFrom }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
           env:
+            {{- if .Values.config.encryptionKeyExistingSecret }}
+            - name: LOGTIDE_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.config.encryptionKeyExistingSecret }}
+                  key: {{ .Values.config.encryptionKeyExistingSecretKey | default "LOGTIDE_ENCRYPTION_KEY" }}
+            {{- end }}
             - name: DATABASE_HOST
               value: {{ include "logtide.database.host" . | quote }}
             - name: DATABASE_PORT
@@ -61,9 +76,8 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: {{ include "logtide.database.secretName" . }}
-                  key: password
-            - name: DATABASE_URL
-              value: "postgresql://$(DATABASE_USER):$(DATABASE_PASSWORD)@$(DATABASE_HOST):$(DATABASE_PORT)/$(DATABASE_NAME)"
+                  key: {{ include "logtide.database.secretKey" . }}
+            {{- include "logtide.database.urlEnv" . | nindent 12 }}
             - name: REDIS_HOST
               value: {{ include "logtide.redis.host" . | quote }}
             - name: REDIS_PORT
@@ -73,34 +87,45 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: {{ include "logtide.redis.secretName" . }}
-                  key: password
-            - name: REDIS_URL
-              value: "redis://:$(REDIS_PASSWORD)@$(REDIS_HOST):$(REDIS_PORT)"
-            {{- else }}
-            - name: REDIS_URL
-              value: "redis://$(REDIS_HOST):$(REDIS_PORT)"
+                  key: {{ include "logtide.redis.secretKey" . }}
+            {{- end }}
+            {{- with include "logtide.redis.urlEnv" . }}
+            {{- . | nindent 12 }}
             {{- end }}
             {{- if eq .Values.config.storageEngine "clickhouse" }}
             - name: CLICKHOUSE_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: {{ if .Values.clickhouse.existingSecret }}{{ .Values.clickhouse.existingSecret }}{{ else }}{{ include "logtide.fullname" . }}-clickhouse{{ end }}
-                  key: {{ .Values.clickhouse.existingSecretPasswordKey }}
+                  key: {{ if .Values.clickhouse.existingSecret }}{{ .Values.clickhouse.existingSecretPasswordKey | default "password" }}{{ else }}password{{ end }}
             {{- end }}
             {{- if eq .Values.config.storageEngine "mongodb" }}
-            {{- if .Values.mongodb.uri }}
+            {{- if include "logtide.mongodb.useUri" . }}
             - name: MONGODB_URI
               valueFrom:
                 secretKeyRef:
                   name: {{ if .Values.mongodb.existingSecret }}{{ .Values.mongodb.existingSecret }}{{ else }}{{ include "logtide.fullname" . }}-mongodb{{ end }}
-                  key: {{ if .Values.mongodb.existingSecret }}{{ .Values.mongodb.existingSecretPasswordKey }}{{ else }}uri{{ end }}
+                  key: {{ if .Values.mongodb.existingSecret }}{{ .Values.mongodb.existingSecretUriKey | default .Values.mongodb.existingSecretPasswordKey }}{{ else }}uri{{ end }}
             {{- else }}
             - name: MONGODB_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: {{ if .Values.mongodb.existingSecret }}{{ .Values.mongodb.existingSecret }}{{ else }}{{ include "logtide.fullname" . }}-mongodb{{ end }}
-                  key: {{ .Values.mongodb.existingSecretPasswordKey }}
+                  key: {{ if .Values.mongodb.existingSecret }}{{ .Values.mongodb.existingSecretPasswordKey | default "password" }}{{ else }}password{{ end }}
             {{- end }}
+            {{- end }}
+            {{- with include "logtide.smtp.env" . }}
+            {{- . | nindent 12 }}
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          volumeMounts:
+            # GeoIP and threat lists are downloaded here; the image has no folder a non root user can write to
+            - name: data
+              mountPath: /app/packages/backend/data
+            {{- with .Values.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
             {{- end }}
           {{- if .Values.backend.livenessProbe.enabled }}
           livenessProbe:
@@ -124,6 +149,12 @@ spec:
           {{- end }}
           resources:
             {{- toYaml .Values.backend.resources | nindent 12 }}
+      volumes:
+        - name: data
+          emptyDir: {}
+        {{- with .Values.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
       {{- with .Values.backend.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

@@ -12,6 +12,13 @@ spec:
       targetPort: http
       protocol: TCP
       name: http
+    {{- if include "logtide.otlpGrpc.enabled" . }}
+    - port: {{ include "logtide.otlpGrpc.port" . }}
+      targetPort: otlp-grpc
+      protocol: TCP
+      name: otlp-grpc
+      appProtocol: kubernetes.io/h2c
+    {{- end }}
   selector:
     {{- include "logtide.backend.selectorLabels" . | nindent 4 }}
 {{- end }}

@@ -115,10 +115,12 @@ The following table lists the configurable parameters and their default values.
 | `config.logLevel` | Log level | `info` |
 | `config.jwtSecret` | JWT secret | `""` (auto-generated) |
 | `config.sessionSecret` | Session secret | `""` (auto-generated) |
-| `config.rateLimit.auth` | Auth rate limit | `10` |
-| `config.rateLimit.ingestion` | Ingestion rate limit | `200` |
+| `config.apiKeySecret` | API key secret | `""` (auto-generated) |
+| `config.rateLimit.max` | Requests per window | `1000` |
+| `config.authRateLimit.login` | Login attempts per window | `20` |
 | `config.retention.logs` | Log retention (days) | `30` |
 | `config.smtp.enabled` | Enable SMTP | `false` |
+| `config.smtp.existingSecret` | Secret with `SMTP_USER` and `SMTP_PASS` | `""` |
 
 ### Monitoring
 
@@ -128,13 +130,43 @@ The following table lists the configurable parameters and their default values.
 | `metrics.serviceMonitor.enabled` | Enable ServiceMonitor | `false` |
 | `metrics.serviceMonitor.interval` | Scrape interval | `30s` |
 
+### Network policy
+
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `networkPolicy.enabled` | Enable the NetworkPolicy | `false` |
+| `networkPolicy.ingressController.namespaceSelector` | Namespace selector of the ingress controller | `{}` (common controller namespaces) |
+| `networkPolicy.allowedNamespaces` | Other namespaces allowed in | `[]` |
+| `networkPolicy.externalServices.database` | Allowed destinations of the external PostgreSQL | `[]` (any) |
+| `networkPolicy.externalServices.redis` | Same, external Redis | `[]` (any) |
+| `networkPolicy.externalServices.clickhouse` | Same, ClickHouse | `[]` (any) |
+| `networkPolicy.externalServices.mongodb` | Same, MongoDB | `[]` (any) |
+
+With the policy on, outgoing connections to an external PostgreSQL, Redis,
+ClickHouse or MongoDB are allowed on their port only (MongoDB: the ports in
+`mongodb.uri`, else `mongodb.port`; set `mongodb.port` when the URI comes from a
+secret).
+
+## Passwords and connection URLs
+
+Write passwords as they are. When one (or the database user or name) has
+characters that are not safe in a URL, such as `@ # / : ? %` or a space, the
+chart passes `DB_HOST`, `DB_USER`, `DB_PASSWORD`, ... and leaves out
+`DATABASE_URL` and `REDIS_URL`: the backend builds and encodes them. It does the
+same with `externalDatabase.existingSecret` and `externalRedis.existingSecret`,
+whose content it cannot read. This needs backend images 1.6.1 or later. A
+`DATABASE_URL` or `REDIS_URL` set in `extraEnv` still wins.
+
+`mongodb.uri` (also from a secret) is passed on unchanged: percent-encode user
+and password in it.
+
 ## Persistence
 
 Both TimescaleDB and Redis use PersistentVolumeClaims for data persistence. Make sure your cluster has a storage provisioner available.
 
 ## Security
 
-- All secrets are auto-generated if not provided
+- Secrets you do not set are generated on install and kept on upgrade (see [Generated secrets](#generated-secrets))
 - Pods run as non-root user (UID 1000)
 - Network policies can be enabled for pod-to-pod communication control
 - Service mesh support (Istio/Linkerd) available
@@ -144,6 +176,22 @@ Both TimescaleDB and Redis use PersistentVolumeClaims for data persistence. Make
 ```bash
 helm upgrade logtide ./logtide --namespace logtide
 ```
+
+## Generated secrets
+
+`config.apiKeySecret`, `config.jwtSecret`, `config.sessionSecret`,
+`timescaledb.auth.password`, `timescaledb.auth.postgresPassword` and
+`redis.auth.password` are generated when empty. On `helm upgrade` the chart reads
+the Secrets already in the namespace and keeps them.
+
+`helm template`, client side dry runs and GitOps tools (Argo CD and others) cannot
+read the cluster: there every render creates new values, which invalidates API
+keys and locks the application out of its database. **Set all of them** in that
+case.
+
+If an earlier upgrade already replaced them, set the original values again. The
+database keeps the password it was created with: put that one in
+`timescaledb.auth.password`, or change it with `ALTER ROLE`.
 
 ## Uninstalling
 

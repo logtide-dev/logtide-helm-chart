@@ -6,13 +6,14 @@ metadata:
     {{- include "logtide.labels" . | nindent 4 }}
 data:
   NODE_ENV: {{ .Values.config.nodeEnv | quote }}
+  PORT: {{ .Values.backend.containerPort | quote }}
   LOG_LEVEL: {{ .Values.config.logLevel | quote }}
 
   # Storage engine
   STORAGE_ENGINE: {{ .Values.config.storageEngine | quote }}
 
   # Proxy & URLs
-  TRUST_PROXY: {{ .Values.config.trustProxy | quote }}
+  TRUST_PROXY: {{ include "logtide.trustProxy" . | quote }}
   {{- if .Values.config.frontendUrl }}
   FRONTEND_URL: {{ .Values.config.frontendUrl | quote }}
   {{- else if .Values.ingress.enabled }}
@@ -25,6 +26,24 @@ data:
   {{- else if .Values.ingress.enabled }}
   CORS_ORIGINS: "https://{{ (index .Values.ingress.hosts 0).host }}"
   {{- end }}
+
+  # AI model prices
+  AI_PRICES_DOWNLOAD_ENABLED: {{ ne (toString (.Values.config.aiPricesDownload).enabled) "false" | quote }}
+
+  # OTLP over gRPC
+  {{- if include "logtide.otlpGrpc.enabled" . }}
+  OTLP_GRPC_ENABLED: "true"
+  OTLP_GRPC_PORT: {{ include "logtide.otlpGrpc.port" . | quote }}
+  {{- with (.Values.config.otlpGrpc).publicUrl }}
+  OTLP_GRPC_PUBLIC_URL: {{ . | quote }}
+  {{- end }}
+  {{- else }}
+  OTLP_GRPC_ENABLED: "false"
+  {{- end }}
+
+  # Detection rules and alerts
+  SIGMA_REPOSITORIES_ALLOW_PRIVATE: {{ .Values.config.sigmaRepositoriesAllowPrivate | default false | quote }}
+  LOG_ALERT_CONCURRENCY: {{ .Values.config.logAlertConcurrency | default 5 | quote }}
 
   # Caching
   CACHE_ENABLED: {{ .Values.config.cache.enabled | quote }}
@@ -63,11 +82,14 @@ data:
 
   # MongoDB (when storageEngine: mongodb)
   {{- if eq .Values.config.storageEngine "mongodb" }}
-  {{- if not .Values.mongodb.uri }}
+  {{- if not (include "logtide.mongodb.useUri" .) }}
   MONGODB_HOST: {{ .Values.mongodb.host | quote }}
   MONGODB_PORT: {{ .Values.mongodb.port | quote }}
   MONGODB_DATABASE: {{ .Values.mongodb.database | quote }}
   MONGODB_USERNAME: {{ .Values.mongodb.username | quote }}
+  {{- if or .Values.mongodb.auth (and (not .Values.mongodb.username) (not .Values.mongodb.password)) }}
+  MONGODB_AUTH: {{ .Values.mongodb.auth | default "none" | quote }}
+  {{- end }}
   {{- if .Values.mongodb.authSource }}
   MONGODB_AUTH_SOURCE: {{ .Values.mongodb.authSource | quote }}
   {{- end }}

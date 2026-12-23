@@ -85,6 +85,15 @@ See [values.yaml](charts/logtide/values.yaml) for the full list of configurable 
 | `backend.autoscaling.enabled` | Enable HPA for backend | `true` |
 | `frontend.replicaCount` | Number of frontend replicas | `2` |
 | `worker.replicaCount` | Number of worker replicas | `2` |
+| `config.encryptionKey` | Encrypts stored channel and integration tokens | None |
+| `config.encryptionKeyExistingSecret` | Secret holding that key | `""` |
+| `config.trustProxy` | Number of proxies in front of the backend | `1` with ingress, else `false` |
+| `config.aiPricesDownload.enabled` | Download AI model prices daily | `true` |
+| `config.otlpGrpc.enabled` / `.port` | OTLP over gRPC | `true` / `4317` |
+| `ingress.otlpGrpc.enabled` | Separate ingress for OTLP gRPC | `false` |
+| `config.sigmaRepositoriesAllowPrivate` | Rule repositories on private addresses | `false` |
+| `config.logAlertConcurrency` | Alert rules evaluated at once (2 to 16) | `5` |
+| `extraEnv`, `extraEnvFrom`, `extraVolumes`, `extraVolumeMounts` | Any other setting (see values.yaml) | `[]` |
 | `timescaledb.enabled` | Deploy embedded TimescaleDB | `true` |
 | `timescaledb.persistence.size` | Database storage size | `50Gi` |
 | `redis.enabled` | Deploy embedded Redis | `true` |
@@ -218,8 +227,35 @@ timescaledb:
 
 ```bash
 helm repo update
-helm upgrade logtide logtide/logtide --namespace logtide
+helm upgrade logtide logtide/logtide --namespace logtide -f my-values.yaml
 ```
+
+### To chart 2.2.0 (LogTide 1.10.0)
+
+Take a database backup first: LogTide 1.9 does not start on a database upgraded to 1.10.
+
+- **Secrets you never set are generated again at every upgrade.** Before upgrading,
+  make sure `config.apiKeySecret` and the database and Redis passwords are in your
+  values (read the current ones from the release's Secrets).
+- **Proxy trust.** `config.trustProxy` is now a number of proxies. Left unset it is
+  `1` with `ingress.enabled` and `false` without. If your values say `true`, replace
+  it with the number (`1` ingress only, `2` with a CDN or load balancer adding to
+  `X-Forwarded-For` in front). If you expose LogTide through your own ingress or
+  proxy with `ingress.enabled: false`, set it, or all users share one sign-in limit.
+- **Encryption key.** Set `config.encryptionKey` or
+  `config.encryptionKeyExistingSecret` (`openssl rand -base64 32`). Without it LogTide
+  starts, but new channel secrets are not encrypted and issue trackers and private
+  rule repositories cannot be connected.
+- **Worker memory** limit is now `1Gi`. If your values set `worker.resources`, raise it.
+- **MongoDB** without `username` and `password` gets `MONGODB_AUTH=none`. With
+  `mongodb.existingSecret` also set `mongodb.username`, or authentication stays off.
+- **OTLP over gRPC** is on, port `4317` of the backend service. An external ingress for
+  it is optional (`ingress.otlpGrpc`).
+- **AI model prices** are downloaded daily from models.dev
+  (`config.aiPricesDownload.enabled: false` turns it off).
+- **Security rule email addresses**, ignored until now, start receiving alerts: check them.
+- With `--reuse-values` the new defaults are not applied (worker memory in particular):
+  prefer `-f` with your values.
 
 ### From 0.x to 1.x
 
