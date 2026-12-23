@@ -276,3 +276,18 @@ ConfigMap name
 {{- define "logtide.configMapName" -}}
 {{- printf "%s-config" (include "logtide.fullname" .) }}
 {{- end }}
+
+{{/*
+Base64 value of a chart managed secret key: what the user set, else what the
+cluster already has, else a new random one. lookup returns nothing with
+"helm template", client side dry runs and most GitOps tools.
+*/}}
+{{- define "logtide.secretData" -}}
+{{- if .value -}}
+{{- .value | toString | b64enc -}}
+{{- else if index .existing .key -}}
+{{- index .existing .key -}}
+{{- else -}}
+{{- randAlphaNum .length | b64enc -}}
+{{- end -}}
+{{- end }}

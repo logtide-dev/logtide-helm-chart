@@ -134,7 +134,7 @@ Both TimescaleDB and Redis use PersistentVolumeClaims for data persistence. Make
 
 ## Security
 
-- All secrets are auto-generated if not provided
+- Secrets you do not set are generated on install and kept on upgrade (see [Generated secrets](#generated-secrets))
 - Pods run as non-root user (UID 1000)
 - Network policies can be enabled for pod-to-pod communication control
 - Service mesh support (Istio/Linkerd) available
@@ -144,6 +144,22 @@ Both TimescaleDB and Redis use PersistentVolumeClaims for data persistence. Make
 ```bash
 helm upgrade logtide ./logtide --namespace logtide
 ```
+
+## Generated secrets
+
+`config.apiKeySecret`, `config.jwtSecret`, `config.sessionSecret`,
+`timescaledb.auth.password`, `timescaledb.auth.postgresPassword` and
+`redis.auth.password` are generated when empty. On `helm upgrade` the chart reads
+the Secrets already in the namespace and keeps them.
+
+`helm template`, client side dry runs and GitOps tools (Argo CD and others) cannot
+read the cluster: there every render creates new values, which invalidates API
+keys and locks the application out of its database. **Set all of them** in that
+case.
+
+If an earlier upgrade already replaced them, set the original values again. The
+database keeps the password it was created with: put that one in
+`timescaledb.auth.password`, or change it with `ALTER ROLE`.
 
 ## Uninstalling
 

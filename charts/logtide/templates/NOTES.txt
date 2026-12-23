@@ -33,6 +33,23 @@ Then open http://localhost:3000 in your browser.
 
 {{- end }}
 
+{{- $unset := list }}
+{{- if not .Values.config.apiKeySecret }}{{ $unset = append $unset "config.apiKeySecret" }}{{ end }}
+{{- if not .Values.config.jwtSecret }}{{ $unset = append $unset "config.jwtSecret" }}{{ end }}
+{{- if not .Values.config.sessionSecret }}{{ $unset = append $unset "config.sessionSecret" }}{{ end }}
+{{- if .Values.timescaledb.enabled }}
+{{- if not .Values.timescaledb.auth.password }}{{ $unset = append $unset "timescaledb.auth.password" }}{{ end }}
+{{- if not .Values.timescaledb.auth.postgresPassword }}{{ $unset = append $unset "timescaledb.auth.postgresPassword" }}{{ end }}
+{{- end }}
+{{- if and .Values.redis.enabled (not .Values.redis.auth.password) }}{{ $unset = append $unset "redis.auth.password" }}{{ end }}
+{{- if $unset }}
+
+WARNING: generated secrets ({{ join ", " $unset }}).
+They are created once and kept on "helm upgrade". "helm template" and GitOps
+tools (Argo CD and others) cannot read the cluster and create new ones on every
+render, which breaks the installation: set these values there.
+{{- end }}
+
 {{- if not (or .Values.config.encryptionKey .Values.config.encryptionKeyExistingSecret) }}
 
 WARNING: no encryption key (config.encryptionKey). New channel secrets are not
