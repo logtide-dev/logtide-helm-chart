@@ -78,3 +78,15 @@ jobs:
         run: |
           kubectl get svc -n logtide
           kubectl get pods -n logtide -o wide
+
+      - name: Show what did not start
+        if: failure()
+        run: |
+          kubectl get pods,pvc,jobs -n logtide -o wide
+          kubectl get events -n logtide --sort-by=.lastTimestamp | tail -n 40
+          for pod in $(kubectl get pods -n logtide -o name); do
+            echo "=== $pod"
+            kubectl describe -n logtide "$pod" | grep -E "Reason|Message|Exit Code|State:|Ready:|Warning" | head -n 20
+            kubectl logs -n logtide "$pod" --all-containers --tail=40 || true
+            kubectl logs -n logtide "$pod" --all-containers --previous --tail=30 2>/dev/null || true
+          done
