@@ -16,11 +16,19 @@ spec:
     # Allow traffic from ingress controller
     - from:
         - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: ingress-nginx
+            {{- with (.Values.networkPolicy.ingressController).namespaceSelector }}
+            {{- toYaml . | nindent 12 }}
+            {{- else }}
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values: [ingress-nginx, nginx-ingress, traefik, kube-system, projectcontour, haproxy-controller, kong]
+            {{- end }}
       ports:
         - protocol: TCP
           port: 3000
+        - protocol: TCP
+          port: {{ .Values.backend.containerPort }}
         {{- if and (.Values.ingress.otlpGrpc).enabled (include "logtide.otlpGrpc.enabled" .) }}
         - protocol: TCP
           port: {{ include "logtide.otlpGrpc.port" . }}

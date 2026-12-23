@@ -128,6 +128,14 @@ The following table lists the configurable parameters and their default values.
 | `metrics.serviceMonitor.enabled` | Enable ServiceMonitor | `false` |
 | `metrics.serviceMonitor.interval` | Scrape interval | `30s` |
 
+### Network policy
+
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `networkPolicy.enabled` | Enable the NetworkPolicy | `false` |
+| `networkPolicy.ingressController.namespaceSelector` | Namespace selector of the ingress controller | `{}` (common controller namespaces) |
+| `networkPolicy.allowedNamespaces` | Other namespaces allowed in | `[]` |
+
 ## Persistence
 
 Both TimescaleDB and Redis use PersistentVolumeClaims for data persistence. Make sure your cluster has a storage provisioner available.

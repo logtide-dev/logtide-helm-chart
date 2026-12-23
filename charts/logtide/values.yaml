@@ -549,5 +549,12 @@ serviceAccount:
 # =============================================================================
 networkPolicy:
   enabled: false
+  ingressController:
+    # Namespace of the ingress controller, allowed to reach frontend and backend.
+    # Empty allows the namespaces ingress-nginx, nginx-ingress, traefik,
+    # kube-system, projectcontour, haproxy-controller and kong. For another one:
+    #   matchLabels:
+    #     kubernetes.io/metadata.name: my-ingress
+    namespaceSelector: {}
   # Allow traffic from specific namespaces
   allowedNamespaces: []
