@@ -10,6 +10,41 @@ entries:
         - name: GitHub
           url: https://github.com/logtide-dev/logtide
     apiVersion: v2
+    appVersion: 1.10.1
+    created: "2026-12-26T17:00:08.502799386Z"
+    description: A Helm chart for LogTide - Open-source log management and SIEM platform
+    digest: 1b2521274c6548f0e11c7119c0a0f4dfcfaf2be611480773bc1f0dc1a83d35be
+    home: https://logtide.dev
+    icon: https://raw.githubusercontent.com/logtide-dev/logtide-helm-chart/main/charts/logtide/icon.png
+    keywords:
+    - logging
+    - logs
+    - siem
+    - security
+    - observability
+    - monitoring
+    - timescaledb
+    - sigma
+    maintainers:
+    - email: support@logtide.dev
+      name: LogTide Team
+      url: https://github.com/logtide-dev
+    name: logtide
+    sources:
+    - https://github.com/logtide-dev/logtide
+    type: application
+    urls:
+    - https://github.com/logtide-dev/logtide-helm-chart/releases/download/logtide-2.2.1/logtide-2.2.1.tgz
+    version: 2.2.1
+  - annotations:
+      artifacthub.io/category: monitoring-logging
+      artifacthub.io/license: MIT
+      artifacthub.io/links: |
+        - name: Documentation
+          url: https://logtide.dev/docs
+        - name: GitHub
+          url: https://github.com/logtide-dev/logtide
+    apiVersion: v2
     appVersion: 1.10.0
     created: "2026-12-23T16:54:16.317183021Z"
     description: A Helm chart for LogTide - Open-source log management and SIEM platform
@@ -841,4 +876,4 @@ entries:
     urls:
     - https://github.com/logtide-dev/logtide-helm-chart/releases/download/logtide-2.0.0/logtide-2.0.0.tgz
     version: 2.0.0
-generated: "2026-12-23T16:54:16.317352976Z"
+generated: "2026-12-26T17:00:08.502936199Z"
